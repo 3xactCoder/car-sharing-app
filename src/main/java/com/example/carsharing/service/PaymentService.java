@@ -10,7 +10,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 public interface PaymentService {
     PaymentResponseDto createSession(
             CreatePaymentSessionRequestDto requestDto,
-            UriComponentsBuilder uriComponentsBuilder
+            UriComponentsBuilder uriComponentsBuilder,
+            Authentication authentication
     );
 
     Page<PaymentResponseDto> getPayments(Long userId,

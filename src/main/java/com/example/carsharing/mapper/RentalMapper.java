@@ -9,7 +9,8 @@ import com.example.carsharing.model.User;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-@Mapper(config = MapperConfig.class, imports = {java.time.LocalDate.class})
+@Mapper(config = MapperConfig.class, uses = CarMapper.class,
+        imports = {java.time.LocalDate.class})
 public interface RentalMapper {
     @Mapping(source = "car.id", target = "carId")
     @Mapping(source = "user.id", target = "userId")

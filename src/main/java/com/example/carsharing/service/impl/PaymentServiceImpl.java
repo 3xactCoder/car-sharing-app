@@ -3,6 +3,7 @@ package com.example.carsharing.service.impl;
 import com.example.carsharing.dto.payment.CreatePaymentSessionRequestDto;
 import com.example.carsharing.dto.payment.PaymentResponseDto;
 import com.example.carsharing.exceptions.EntityNotFoundException;
+import com.example.carsharing.exceptions.PaymentException;
 import com.example.carsharing.mapper.PaymentMapper;
 import com.example.carsharing.model.Payment;
 import com.example.carsharing.model.Rental;
@@ -17,11 +18,14 @@ import com.stripe.model.checkout.Session;
 import com.stripe.param.checkout.SessionCreateParams;
 import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,19 +54,27 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponseDto createSession(
             CreatePaymentSessionRequestDto requestDto,
-            UriComponentsBuilder uriComponentsBuilder
+            UriComponentsBuilder uriComponentsBuilder,
+            Authentication authentication
     ) {
         Rental rental = rentalRepository.findById(requestDto.getRentalId())
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Rental not found with id: " + requestDto.getRentalId()));
 
+        User currentUser = (User) authentication.getPrincipal();
+        if (currentUser.getRole() != User.Role.MANAGER
+                && !rental.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You don't have access to this rental");
+        }
         BigDecimal amountToPay = calculateAmount(rental, requestDto.getPaymentType());
 
-        String successUrl = uriComponentsBuilder.replacePath("/payments/success/")
+        String successUrl = uriComponentsBuilder.cloneBuilder()
+                .replacePath("/payments/success/")
                 .queryParam("session_id", "{CHECKOUT_SESSION_ID}")
                 .build().toUriString();
 
-        String cancelUrl = uriComponentsBuilder.replacePath("/payments/cancel/")
+        String cancelUrl = uriComponentsBuilder.cloneBuilder()
+                .replacePath("/payments/cancel/")
                 .build().toUriString();
 
         long stripeAmount = amountToPay.multiply(CENTS_IN_DOLLAR).longValue();
@@ -97,7 +109,7 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             session = Session.create(params);
         } catch (StripeException e) {
-            throw new RuntimeException("Failed to create Stripe checkout session", e);
+            throw new PaymentException("Failed to create Stripe checkout session", e);
         }
 
         Payment payment = new Payment();
@@ -148,7 +160,7 @@ public class PaymentServiceImpl implements PaymentService {
                 return paymentMapper.toDto(savedPayment);
             }
         } catch (StripeException e) {
-            throw new RuntimeException("Failed to retrieve Stripe session", e);
+            throw new PaymentException("Failed to retrieve Stripe session", e);
         }
         return paymentMapper.toDto(payment);
     }
@@ -156,16 +168,19 @@ public class PaymentServiceImpl implements PaymentService {
     private BigDecimal calculateAmount(Rental rental, Payment.Type type) {
         BigDecimal dailyFee = rental.getCar().getDailyFee();
         if (type == Payment.Type.FINE) {
-            long overdueDays = ChronoUnit.DAYS.between(
-                    rental.getReturnDate(),
-                    rental.getActualReturnDate() != null
-                            ? rental.getActualReturnDate()
-                            : rental.getReturnDate()
-            );
-            return BigDecimal.valueOf(Math.max(0, overdueDays))
+            LocalDate endDate = rental.getActualReturnDate() != null
+                    ? rental.getActualReturnDate()
+                    : LocalDate.now();
+            long overdueDays = ChronoUnit.DAYS.between(rental.getReturnDate(), endDate);
+            if (overdueDays <= 0) {
+                throw new IllegalStateException("Rental is not overdue, there is no fine to pay");
+            }
+            return BigDecimal.valueOf(overdueDays)
                     .multiply(dailyFee)
-                    .multiply(FINE_MULTIPLIER);
+                    .multiply(FINE_MULTIPLIER)
+                    .setScale(2, RoundingMode.HALF_UP);
         }
+
         long rentalDays = ChronoUnit.DAYS.between(
                 rental.getRentalDate(),
                 rental.getReturnDate()

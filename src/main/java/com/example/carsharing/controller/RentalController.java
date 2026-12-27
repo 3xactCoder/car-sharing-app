@@ -3,6 +3,8 @@ package com.example.carsharing.controller;
 import com.example.carsharing.dto.rental.CreateRentalRequestDto;
 import com.example.carsharing.dto.rental.RentalResponseDto;
 import com.example.carsharing.service.RentalService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -18,14 +20,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Rental management", description = "Endpoints for managing car rentals")
 @RestController
 @RequestMapping("/rentals")
 @RequiredArgsConstructor
 public class RentalController {
     private final RentalService rentalService;
 
-    @PostMapping
+    @PostMapping({"", "/"})
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Rent a car (decreases inventory by 1)")
     public RentalResponseDto addRental(
             @RequestBody @Valid CreateRentalRequestDto requestDto,
             Authentication authentication
@@ -33,7 +37,8 @@ public class RentalController {
         return rentalService.save(requestDto, authentication);
     }
 
-    @GetMapping
+    @GetMapping({"", "/"})
+    @Operation(summary = "Get rentals filtered by user and activity")
     public List<RentalResponseDto> getRentals(
             @RequestParam(name = "user_id", required = false) Long userId,
             @RequestParam(name = "is_active", required = false) Boolean isActive,
@@ -44,6 +49,7 @@ public class RentalController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get rental details")
     public RentalResponseDto getRentalById(
             @PathVariable Long id,
             Authentication authentication
@@ -52,6 +58,7 @@ public class RentalController {
     }
 
     @PostMapping("/{id}/return")
+    @Operation(summary = "Return a car (increases inventory by 1)")
     public RentalResponseDto returnRental(
             @PathVariable Long id,
             Authentication authentication

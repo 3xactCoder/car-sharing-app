@@ -19,10 +19,7 @@ public class JwtUtil {
     @Value("${jwt.expiration:86400000}")
     private Long expiration;
 
-    public JwtUtil(@Value
-                           ("${jwt.secret:defaultSecretKeyWithAtLeast256Bits"
-                                   + "LengthForHmacShaAlgorithm}")
-                   String secretString) {
+    public JwtUtil(@Value("${jwt.secret}") String secretString) {
         this.secret = Keys.hmacShaKeyFor(secretString.getBytes(StandardCharsets.UTF_8));
     }
 
