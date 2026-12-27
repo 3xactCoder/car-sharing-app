@@ -27,7 +27,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class PaymentController {
     private final PaymentService paymentService;
 
-    @GetMapping
+    @GetMapping({"", "/"})
     @PreAuthorize("hasAnyRole('CUSTOMER', 'MANAGER')")
     @Operation(summary = "Get payments",
             description = "List payments by user or all payments for managers")
@@ -40,14 +40,15 @@ public class PaymentController {
     }
 
     @PreAuthorize("isAuthenticated()")
-    @PostMapping("/")
+    @PostMapping({"", "/"})
     @Operation(summary = "Create payment session",
             description = "Creates a Stripe session for the given rental and type")
     public PaymentResponseDto createSession(
             @RequestBody @Valid CreatePaymentSessionRequestDto requestDto,
-            UriComponentsBuilder uriComponentsBuilder
+            UriComponentsBuilder uriComponentsBuilder,
+            Authentication authentication
     ) {
-        return paymentService.createSession(requestDto, uriComponentsBuilder);
+        return paymentService.createSession(requestDto, uriComponentsBuilder, authentication);
     }
 
     @GetMapping("/success/")

@@ -1,5 +1,6 @@
 package com.example.carsharing.dto.rental;
 
+import com.example.carsharing.dto.car.CarDto;
 import java.time.LocalDate;
 import lombok.Data;
 
@@ -10,5 +11,6 @@ public class RentalResponseDto {
     private LocalDate returnDate;
     private LocalDate actualReturnDate;
     private Long carId;
+    private CarDto car;
     private Long userId;
 }

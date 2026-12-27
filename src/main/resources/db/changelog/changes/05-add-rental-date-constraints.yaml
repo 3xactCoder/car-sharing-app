@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-rental-date-constraints
+      author: carsharing
+      changes:
+        - sql:
+            sql: >-
+              ALTER TABLE rentals ADD CONSTRAINT chk_rentals_return_date
+              CHECK (return_date >= rental_date)
+        - sql:
+            sql: >-
+              ALTER TABLE rentals ADD CONSTRAINT chk_rentals_actual_return_date
+              CHECK (actual_return_date IS NULL OR actual_return_date >= rental_date)
+      rollback:
+        - sql:
+            sql: ALTER TABLE rentals DROP CONSTRAINT chk_rentals_actual_return_date
+        - sql:
+            sql: ALTER TABLE rentals DROP CONSTRAINT chk_rentals_return_date
